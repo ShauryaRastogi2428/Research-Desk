@@ -78,6 +78,8 @@ class MarketDataBundle(BaseModel):
     fifty_two_week_low: float | None = None
     market_cap: float | None = None
     currency: str | None = None
+    next_earnings_date: datetime | None = None
+    earnings_date_source: str | None = None
     financials: FinancialStatementSnapshot | None = None
     annual_financials: list[FinancialStatementSnapshot] = Field(default_factory=list)
     price_history: list[PriceBar] = Field(default_factory=list)

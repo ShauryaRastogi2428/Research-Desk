@@ -134,3 +134,18 @@ class CompetitorAnalysisResult(BaseModel):
     missing_data: list[str] = Field(default_factory=list)
     uncertainty_notes: list[str] = Field(default_factory=list)
     llm_used: bool = False
+
+
+class EarningsCalendarResult(BaseModel):
+    """Structured output of EarningsCalendarAgent."""
+
+    ticker: str
+    next_earnings_date: datetime | None = None
+    status: Literal["available", "unavailable", "malformed"] = "unavailable"
+    source_name: str
+    source_url: str | None = None
+    summary: str
+    findings: list[AgentFinding] = Field(default_factory=list)
+    missing_data: list[str] = Field(default_factory=list)
+    uncertainty_notes: list[str] = Field(default_factory=list)
+    llm_used: bool = False

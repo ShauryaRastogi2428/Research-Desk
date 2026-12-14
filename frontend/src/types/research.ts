@@ -191,6 +191,18 @@ export interface CompetitorAnalysisResult {
   uncertainty_notes: string[];
 }
 
+export interface EarningsCalendarResult {
+  ticker: string;
+  next_earnings_date: string | null;
+  status: "available" | "unavailable" | "malformed";
+  source_name: string;
+  source_url: string | null;
+  summary: string;
+  findings: AgentFinding[];
+  missing_data: string[];
+  uncertainty_notes: string[];
+}
+
 export interface EvidenceItem {
   id: string;
   source_name: string;
@@ -342,6 +354,7 @@ export interface ResearchState {
   news_result: NewsAnalysisResult | null;
   technical_result: TechnicalAnalysisResult | null;
   competitor_result: CompetitorAnalysisResult | null;
+  earnings_result?: EarningsCalendarResult | null;
   evidence: EvidenceItem[];
   evidence_summary: EvidenceSummary | null;
   contradictions: Contradiction[];

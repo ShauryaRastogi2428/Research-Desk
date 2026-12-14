@@ -5,6 +5,7 @@ from typing import Annotated, TypedDict
 from app.schemas.agents import (
     AgentFinding,
     CompetitorAnalysisResult,
+    EarningsCalendarResult,
     FinancialAnalysisResult,
     NewsAnalysisResult,
     TechnicalAnalysisResult,
@@ -47,11 +48,13 @@ class GraphState(TypedDict, total=False):
     news_result: NewsAnalysisResult | None
     technical_result: TechnicalAnalysisResult | None
     competitor_result: CompetitorAnalysisResult | None
+    earnings_result: EarningsCalendarResult | None
 
     financial_findings: list[AgentFinding]
     news_findings: list[AgentFinding]
     technical_findings: list[AgentFinding]
     competitor_findings: list[AgentFinding]
+    earnings_findings: list[AgentFinding]
 
     evidence: list[EvidenceItem]
     evidence_summary: EvidenceSummary | None
@@ -89,10 +92,12 @@ def graph_state_to_research_state(state: GraphState) -> ResearchState:
         news_result=state.get("news_result"),
         technical_result=state.get("technical_result"),
         competitor_result=state.get("competitor_result"),
+        earnings_result=state.get("earnings_result"),
         financial_findings=state.get("financial_findings", []),
         news_findings=state.get("news_findings", []),
         technical_findings=state.get("technical_findings", []),
         competitor_findings=state.get("competitor_findings", []),
+        earnings_findings=state.get("earnings_findings", []),
         evidence=state.get("evidence", []),
         evidence_summary=state.get("evidence_summary"),
         contradictions=state.get("contradictions", []),

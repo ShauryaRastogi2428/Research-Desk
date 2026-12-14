@@ -62,6 +62,58 @@ class YahooFinanceProvider(CompanyLookupProvider, MarketDataProvider):
     def _quote_url(ticker: str) -> str:
         return f"https://finance.yahoo.com/quote/{ticker}"
 
+    @classmethod
+    def _extract_next_earnings_date(
+        cls, info: dict[str, Any], calendar: Any
+    ) -> tuple[datetime | None, str | None]:
+        """Safely parse next earnings date from yfinance calendar or info without fabricating."""
+        candidates: list[tuple[Any, str]] = []
+        if isinstance(calendar, dict):
+            ed = calendar.get("Earnings Date")
+            if isinstance(ed, (list, tuple)) and ed:
+                candidates.append((ed[0], f"{cls.SOURCE_NAME} (calendar)"))
+            elif ed is not None:
+                candidates.append((ed, f"{cls.SOURCE_NAME} (calendar)"))
+        elif isinstance(calendar, pd.DataFrame) and not calendar.empty:
+            if "Earnings Date" in calendar.index:
+                candidates.append(
+                    (calendar.loc["Earnings Date"].iloc[0], f"{cls.SOURCE_NAME} (calendar)")
+                )
+            elif "Earnings Date" in calendar.columns:
+                candidates.append(
+                    (calendar["Earnings Date"].iloc[0], f"{cls.SOURCE_NAME} (calendar)")
+                )
+
+        for key in ("earningsTimestampStart", "earningsTimestamp"):
+            if info.get(key) is not None:
+                candidates.append((info.get(key), f"{cls.SOURCE_NAME} (info.{key})"))
+
+        for raw, src in candidates:
+            parsed = cls._coerce_datetime(raw)
+            if parsed is not None:
+                return parsed, src
+        return None, None
+
+    @staticmethod
+    def _coerce_datetime(raw: Any) -> datetime | None:
+        if raw is None:
+            return None
+        try:
+            if isinstance(raw, (int, float)):
+                if math.isnan(raw) or math.isinf(raw) or raw <= 0:
+                    return None
+                return datetime.fromtimestamp(float(raw), tz=UTC)
+            if isinstance(raw, datetime):
+                return raw if raw.tzinfo else raw.replace(tzinfo=UTC)
+            if hasattr(raw, "year") and hasattr(raw, "month") and hasattr(raw, "day"):
+                return datetime(raw.year, raw.month, raw.day, tzinfo=UTC)
+            if isinstance(raw, str) and raw.strip():
+                dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+                return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+
     async def _fetch_chart_fallback(
         self, ticker: str, range_str: str = "6mo"
     ) -> tuple[dict[str, Any], list[PriceBar]]:
@@ -227,9 +279,15 @@ class YahooFinanceProvider(CompanyLookupProvider, MarketDataProvider):
                 income_stmt = pd.DataFrame()
                 balance_sheet = pd.DataFrame()
                 cashflow = pd.DataFrame()
-            return info, hist, income_stmt, balance_sheet, cashflow
+            try:
+                calendar = tk.calendar
+            except Exception:  # noqa: BLE001
+                calendar = None
+            return info, hist, income_stmt, balance_sheet, cashflow, calendar
 
-        info, hist, income_stmt, balance_sheet, cashflow = await asyncio.to_thread(_fetch_all)
+        info, hist, income_stmt, balance_sheet, cashflow, calendar = await asyncio.to_thread(
+            _fetch_all
+        )
         retrieved_at = datetime.now(UTC)
 
         chart_meta: dict[str, Any] = {}
@@ -258,6 +316,9 @@ class YahooFinanceProvider(CompanyLookupProvider, MarketDataProvider):
             )
 
         currency = info.get("currency") or chart_meta.get("currency")
+        next_earnings_date, earnings_date_source = self._extract_next_earnings_date(
+            info, calendar
+        )
         ttm_snapshot = FinancialStatementSnapshot(
             period="TTM / Latest Quote",
             revenue=_safe_float(info.get("totalRevenue")),
@@ -369,6 +430,8 @@ class YahooFinanceProvider(CompanyLookupProvider, MarketDataProvider):
             fifty_two_week_low=_safe_float(info.get("fiftyTwoWeekLow")),
             market_cap=_safe_float(info.get("marketCap")),
             currency=currency,
+            next_earnings_date=next_earnings_date,
+            earnings_date_source=earnings_date_source,
             financials=ttm_snapshot,
             annual_financials=annual_financials,
             price_history=price_history,

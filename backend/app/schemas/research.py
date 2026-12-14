@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.schemas.agents import (
     AgentFinding,
     CompetitorAnalysisResult,
+    EarningsCalendarResult,
     FinancialAnalysisResult,
     NewsAnalysisResult,
     TechnicalAnalysisResult,
@@ -16,7 +17,7 @@ from app.schemas.debate import DebateArgument, JudgeVerdict
 from app.schemas.evidence import EvidenceItem, EvidenceSummary
 from app.schemas.report import Catalyst, ConfidenceBreakdown, ResearchThesis, RiskItem
 
-AgentTaskKey = Literal["financial", "news", "technical", "competitor"]
+AgentTaskKey = Literal["financial", "news", "technical", "competitor", "earnings_calendar"]
 
 
 class ResearchRequest(BaseModel):
@@ -40,7 +41,13 @@ class ResearchPlan(BaseModel):
         "unspecified"
     )
     tasks: list[AgentTaskKey] = Field(
-        default_factory=lambda: ["financial", "news", "technical", "competitor"]
+        default_factory=lambda: [
+            "financial",
+            "news",
+            "technical",
+            "competitor",
+            "earnings_calendar",
+        ]
     )
     focus_areas: list[str] = Field(default_factory=list)
 
@@ -83,11 +90,13 @@ class ResearchState(BaseModel):
     news_result: NewsAnalysisResult | None = None
     technical_result: TechnicalAnalysisResult | None = None
     competitor_result: CompetitorAnalysisResult | None = None
+    earnings_result: EarningsCalendarResult | None = None
 
     financial_findings: list[AgentFinding] = Field(default_factory=list)
     news_findings: list[AgentFinding] = Field(default_factory=list)
     technical_findings: list[AgentFinding] = Field(default_factory=list)
     competitor_findings: list[AgentFinding] = Field(default_factory=list)
+    earnings_findings: list[AgentFinding] = Field(default_factory=list)
 
     evidence: list[EvidenceItem] = Field(default_factory=list)
     evidence_summary: EvidenceSummary | None = None

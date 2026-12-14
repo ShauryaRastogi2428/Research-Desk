@@ -401,6 +401,14 @@ export default function HomePage() {
                     {tech?.rsi_14 ?? "N/A"}
                   </span>
                 </div>
+                <div className="rd-inset col-span-2 flex justify-between px-3 py-2">
+                  <span className="text-slate-400">Next Earnings</span>
+                  <span className="font-medium tabular-nums text-slate-200">
+                    {research.earnings_result?.next_earnings_date
+                      ? `${research.earnings_result.next_earnings_date.slice(0, 10)} (${research.earnings_result.source_name})`
+                      : "Unavailable (not reported)"}
+                  </span>
+                </div>
               </div>
             </div>
 

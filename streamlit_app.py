@@ -221,6 +221,18 @@ else:
         "Judge Verdict",
         state.judge_verdict.stronger_side.upper() if state.judge_verdict else "—",
     )
+    if state.earnings_result:
+        if state.earnings_result.next_earnings_date:
+            ed_str = state.earnings_result.next_earnings_date.strftime("%Y-%m-%d")
+            st.caption(
+                f"Next Known Earnings Date: **{ed_str}** "
+                f"(Source: {state.earnings_result.source_name})"
+            )
+        else:
+            st.caption(
+                f"Next Known Earnings Date: **Unavailable** "
+                f"({state.earnings_result.source_name})"
+            )
 
     # Top Bento Row: Reference-style Gradient Pill Bars + Price Trajectory
     total_ev = len(state.evidence)

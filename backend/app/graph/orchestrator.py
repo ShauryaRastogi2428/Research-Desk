@@ -9,6 +9,7 @@ from app.agents.bull import BullAgent
 from app.agents.competitor import CompetitorAgent
 from app.agents.confidence import ConfidenceScorer
 from app.agents.contradiction import ContradictionAgent
+from app.agents.earnings_calendar import EarningsCalendarAgent
 from app.agents.evidence import EvidenceAgent
 from app.agents.financial import FinancialAgent
 from app.agents.judge import JudgeAgent
@@ -31,6 +32,7 @@ _TASK_TO_NODE: dict[AgentTaskKey, str] = {
     "news": "news_node",
     "technical": "technical_node",
     "competitor": "competitor_node",
+    "earnings_calendar": "earnings_calendar_node",
 }
 
 
@@ -81,6 +83,7 @@ class ResearchOrchestrator:
         news_agent: NewsAgent | None = None,
         technical_agent: TechnicalAgent | None = None,
         competitor_agent: CompetitorAgent | None = None,
+        earnings_calendar_agent: EarningsCalendarAgent | None = None,
         evidence_agent: EvidenceAgent | None = None,
         contradiction_agent: ContradictionAgent | None = None,
         bull_agent: BullAgent | None = None,
@@ -95,6 +98,7 @@ class ResearchOrchestrator:
         self.news_agent = news_agent or NewsAgent()
         self.technical_agent = technical_agent or TechnicalAgent()
         self.competitor_agent = competitor_agent or CompetitorAgent()
+        self.earnings_calendar_agent = earnings_calendar_agent or EarningsCalendarAgent()
         self.evidence_agent = evidence_agent or EvidenceAgent()
         self.contradiction_agent = contradiction_agent or ContradictionAgent()
         self.bull_agent = bull_agent or BullAgent()
@@ -113,6 +117,7 @@ class ResearchOrchestrator:
         builder.add_node("news_node", self._news_node)
         builder.add_node("technical_node", self._technical_node)
         builder.add_node("competitor_node", self._competitor_node)
+        builder.add_node("earnings_calendar_node", self._earnings_calendar_node)
         builder.add_node("evidence_node", self._evidence_node)
         builder.add_node("contradiction_node", self._contradiction_node)
         builder.add_node("bull_node", self._bull_node)
@@ -132,6 +137,7 @@ class ResearchOrchestrator:
                 "news_node",
                 "technical_node",
                 "competitor_node",
+                "earnings_calendar_node",
                 "validate_completeness",
             ],
         )
@@ -157,7 +163,9 @@ class ResearchOrchestrator:
             return "validate_completeness"
         plan = state.get("plan")
         tasks: list[AgentTaskKey] = (
-            plan.tasks if plan is not None else ["financial", "news", "technical", "competitor"]
+            plan.tasks
+            if plan is not None
+            else ["financial", "news", "technical", "competitor", "earnings_calendar"]
         )
         nodes = [_TASK_TO_NODE[t] for t in tasks if t in _TASK_TO_NODE]
         return nodes or "validate_completeness"
@@ -169,7 +177,13 @@ class ResearchOrchestrator:
 
         target = extract_target_query(user_query, explicit_ticker)
         horizon = detect_research_horizon(user_query)
-        tasks: list[AgentTaskKey] = ["financial", "news", "technical", "competitor"]
+        tasks: list[AgentTaskKey] = [
+            "financial",
+            "news",
+            "technical",
+            "competitor",
+            "earnings_calendar",
+        ]
         focus_areas = [
             "financial_health",
             "recent_catalysts_and_news",
@@ -363,6 +377,41 @@ class ResearchOrchestrator:
                 },
             }
 
+    async def _earnings_calendar_node(self, state: GraphState) -> dict:
+        started = datetime.now(UTC)
+        snapshot = state["snapshot"]
+        assert snapshot is not None
+        try:
+            res = await self.earnings_calendar_agent.analyze(
+                snapshot.profile, snapshot.market_data
+            )
+            return {
+                "earnings_result": res,
+                "earnings_findings": res.findings,
+                "agent_statuses": {
+                    "earnings_calendar": AgentTaskStatus(
+                        agent_name="earnings_calendar",
+                        status="completed",
+                        started_at=started,
+                        completed_at=datetime.now(UTC),
+                        findings_count=len(res.findings),
+                    )
+                },
+            }
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "errors": [f"EarningsCalendarAgent failed: {exc}"],
+                "agent_statuses": {
+                    "earnings_calendar": AgentTaskStatus(
+                        agent_name="earnings_calendar",
+                        status="failed",
+                        started_at=started,
+                        completed_at=datetime.now(UTC),
+                        error=str(exc),
+                    )
+                },
+            }
+
     async def _evidence_node(self, state: GraphState) -> dict:
         norm = self.evidence_agent.normalize(
             snapshot=state.get("snapshot"),
@@ -370,6 +419,7 @@ class ResearchOrchestrator:
             news_findings=state.get("news_findings", []),
             technical_findings=state.get("technical_findings", []),
             competitor_findings=state.get("competitor_findings", []),
+            earnings_findings=state.get("earnings_findings", []),
         )
         return {
             "evidence": norm.evidence,
@@ -558,6 +608,7 @@ class ResearchOrchestrator:
             "news_findings": [],
             "technical_findings": [],
             "competitor_findings": [],
+            "earnings_findings": [],
             "evidence": [],
             "evidence_summary": None,
             "contradictions": [],
